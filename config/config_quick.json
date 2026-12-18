@@ -1,0 +1,176 @@
+{
+  "_about": "Quick check: same as config.json but with 300 warm-up and 300 draws per chain, so a run takes under a minute. Use config.json for real results.",
+  "run_name": "quick_check",
+  "output_dir": "results",
+  "seed": 2026,
+  "data": {
+    "_about": "Input tables. The example files are SYNTHETIC; replace them with your own data. See data/README.md.",
+    "hourly_file": "data/example/hourly_synthetic.csv",
+    "event_file": "data/example/events_synthetic.csv",
+    "hourly_column_map": {},
+    "event_column_map": {},
+    "_column_map_example": {
+      "D_norm": "D",
+      "EventStartTime": "start_time",
+      "duration (hh:mm)": "tau"
+    },
+    "duration_format": "hours",
+    "_duration_format": "'hours' (numbers) or 'hh:mm' (text such as '12:30')",
+    "standardize": [],
+    "_standardize": "Columns to standardize with the hourly mean and sd, e.g. [\"CEI\", \"D\"] if your data are raw. Leave empty if they are already standardized.",
+    "event_covariates_from_hourly": true
+  },
+  "mcmc": {
+    "_about": "NUTS settings used in the dissertation: 2 chains x (1,000 warm-up + 2,000 draws), target acceptance 0.95.",
+    "num_warmup": 300,
+    "num_samples": 300,
+    "num_chains": 2,
+    "target_accept_prob": 0.95,
+    "progress_bar": false
+  },
+  "plugins": [],
+  "_plugins": "Python files with your own models, e.g. [\"examples/custom_beta_regression.py\"].",
+  "stages": {
+    "stage1": {
+      "_about": "Hourly event initiation: E_t ~ Bernoulli(p_t), logit(p_t) = beta_0 + beta_CEI CEI_t + beta_D D_t",
+      "enabled": true,
+      "model": "bayesian_logistic",
+      "symbol": "beta",
+      "response": "E",
+      "covariates": [
+        "CEI",
+        "D"
+      ],
+      "priors": {
+        "intercept": [
+          "normal",
+          0,
+          5
+        ],
+        "slopes": [
+          "normal",
+          0,
+          2.5
+        ]
+      }
+    },
+    "stage2a": {
+      "_about": "Partial derating (Z=1) or full outage (Z=0): logit(pi) = gamma_0 + gamma_CEI CEI + gamma_D D + gamma_s s",
+      "enabled": true,
+      "model": "bayesian_logistic",
+      "symbol": "gamma",
+      "response": "Z",
+      "covariates": [
+        "CEI",
+        "D",
+        "s"
+      ],
+      "priors": {
+        "intercept": [
+          "normal",
+          0,
+          5
+        ],
+        "slopes": [
+          "normal",
+          0,
+          2.5
+        ]
+      }
+    },
+    "stage2b": {
+      "_about": "Remaining capacity of a partial derating: NAC_norm ~ Normal(delta_0 + delta_CEI CEI + delta_D D + delta_s s, sigma_NAC^2)",
+      "enabled": true,
+      "model": "bayesian_linear_normal",
+      "symbol": "delta",
+      "response": "NAC_norm",
+      "covariates": [
+        "CEI",
+        "D",
+        "s"
+      ],
+      "priors": {
+        "intercept": [
+          "normal",
+          0.5,
+          0.25
+        ],
+        "slopes": [
+          "normal",
+          0,
+          0.15
+        ],
+        "sigma": [
+          "half_normal",
+          0.2
+        ]
+      },
+      "options": {
+        "sigma_label": "NAC",
+        "bounds": [
+          0.01,
+          0.99
+        ]
+      }
+    },
+    "stage3_outage": {
+      "_about": "Full-outage duration: log(tau) ~ Normal(theta_out_0 + theta_out_s s, sigma_out^2)",
+      "enabled": true,
+      "model": "bayesian_lognormal",
+      "symbol": "theta_out",
+      "response": "tau",
+      "covariates": [
+        "s"
+      ],
+      "priors": {
+        "intercept": [
+          "normal",
+          0,
+          5
+        ],
+        "slopes": [
+          "normal",
+          0,
+          2.5
+        ],
+        "sigma": [
+          "half_normal",
+          2
+        ]
+      },
+      "options": {
+        "sigma_label": "out"
+      }
+    },
+    "stage3_derate": {
+      "_about": "Partial-derating duration: log(tau) ~ Normal(theta_der_0 + theta_der_Delta_cap Delta_cap + theta_der_s s, sigma_der^2)",
+      "enabled": true,
+      "model": "bayesian_lognormal",
+      "symbol": "theta_der",
+      "response": "tau",
+      "covariates": [
+        "Delta_cap",
+        "s"
+      ],
+      "priors": {
+        "intercept": [
+          "normal",
+          0,
+          5
+        ],
+        "slopes": [
+          "normal",
+          0,
+          2.5
+        ],
+        "sigma": [
+          "half_normal",
+          2
+        ]
+      },
+      "options": {
+        "sigma_label": "der"
+      }
+    }
+  }
+}

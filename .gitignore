@@ -1,0 +1,15 @@
+# Model outputs (created by run_model.py)
+results/
+
+# Real data must never be committed (NERC GADS data are confidential)
+data/*
+!data/README.md
+!data/example/
+!data/example/*.csv
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.DS_Store
